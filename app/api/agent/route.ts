@@ -115,6 +115,13 @@ function normalizeResponse(parsed: any): NormalizedAgentResponse {
 }
 
 /**
+ * GET /api/agent — health check (no-op)
+ */
+export async function GET() {
+  return NextResponse.json({ status: 'ok', agent_route: true })
+}
+
+/**
  * POST /api/agent
  *
  * Two modes, both POST:
@@ -283,12 +290,26 @@ async function pollTask(task_id: string) {
 
   try {
     const envelope = JSON.parse(rawText)
-    if (envelope && typeof envelope === 'object' && 'response' in envelope) {
-      moduleOutputs = envelope.module_outputs
-      agentResponseRaw = envelope.response
+    if (envelope && typeof envelope === 'object') {
+      // Extract module_outputs from any level
+      if (envelope.module_outputs) {
+        moduleOutputs = envelope.module_outputs
+      }
+      if ('response' in envelope) {
+        agentResponseRaw = envelope.response
+        // module_outputs can also be at envelope level
+        if (!moduleOutputs && envelope.module_outputs) {
+          moduleOutputs = envelope.module_outputs
+        }
+      }
     }
   } catch {
     // Not standard JSON envelope — parseLLMJson will handle it
+  }
+
+  // Also check task-level module_outputs
+  if (!moduleOutputs && task.module_outputs) {
+    moduleOutputs = task.module_outputs
   }
 
   const parsed = parseLLMJson(agentResponseRaw)

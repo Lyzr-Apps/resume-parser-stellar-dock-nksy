@@ -2,6 +2,7 @@
 
 import React, { useState, useCallback, useRef } from 'react'
 import { callAIAgent, uploadFiles } from '@/lib/aiAgent'
+import type { AIAgentResponse } from '@/lib/aiAgent'
 import { Badge } from '@/components/ui/badge'
 import { FiCpu, FiActivity } from 'react-icons/fi'
 
@@ -13,6 +14,147 @@ import type { ResumeProfile } from './sections/PreviewSection'
 import ExportBar from './sections/ExportBar'
 
 const AGENT_ID = '69a27955a96eb35aa78a9c67'
+
+/**
+ * Robustly extract ResumeProfile from agent response.
+ * The response can be nested in multiple ways depending on how
+ * the API route normalizes it. We try all known paths.
+ */
+function extractResumeProfile(result: AIAgentResponse): ResumeProfile | null {
+  if (!result?.success) return null
+
+  const response = result.response
+  if (!response) return null
+
+  // Helper: check if an object looks like a ResumeProfile
+  const isResumeProfile = (obj: any): obj is ResumeProfile => {
+    if (!obj || typeof obj !== 'object') return false
+    return (
+      'contact' in obj ||
+      'work_experience' in obj ||
+      'education' in obj ||
+      'skills' in obj
+    )
+  }
+
+  // Helper: try to parse a string as JSON
+  const tryParseJson = (val: any): any => {
+    if (typeof val === 'string') {
+      try { return JSON.parse(val) } catch { return null }
+    }
+    return val
+  }
+
+  // Path 1: response.result is directly the profile
+  const r = response.result
+  if (isResumeProfile(r)) return r as ResumeProfile
+
+  // Path 2: response.result is a string that parses to profile
+  const parsed = tryParseJson(r)
+  if (isResumeProfile(parsed)) return parsed as ResumeProfile
+
+  // Path 3: response.result.text is a JSON string
+  if (r && typeof r === 'object') {
+    const textParsed = tryParseJson((r as any).text)
+    if (isResumeProfile(textParsed)) return textParsed as ResumeProfile
+
+    // Path 4: response.result.response contains the profile
+    const innerResponse = (r as any).response
+    if (isResumeProfile(innerResponse)) return innerResponse as ResumeProfile
+    const innerParsed = tryParseJson(innerResponse)
+    if (isResumeProfile(innerParsed)) return innerParsed as ResumeProfile
+
+    // Path 5: response.result.result contains the profile
+    const innerResult = (r as any).result
+    if (isResumeProfile(innerResult)) return innerResult as ResumeProfile
+    const innerResultParsed = tryParseJson(innerResult)
+    if (isResumeProfile(innerResultParsed)) return innerResultParsed as ResumeProfile
+
+    // Path 6: response.result.data contains the profile
+    const innerData = (r as any).data
+    if (isResumeProfile(innerData)) return innerData as ResumeProfile
+    const innerDataParsed = tryParseJson(innerData)
+    if (isResumeProfile(innerDataParsed)) return innerDataParsed as ResumeProfile
+  }
+
+  // Path 7: raw_response at top level
+  if (result.raw_response) {
+    const rawParsed = tryParseJson(result.raw_response)
+    if (isResumeProfile(rawParsed)) return rawParsed as ResumeProfile
+    if (rawParsed && typeof rawParsed === 'object') {
+      if (isResumeProfile(rawParsed.result)) return rawParsed.result as ResumeProfile
+      if (isResumeProfile(rawParsed.response)) return rawParsed.response as ResumeProfile
+      if (rawParsed.response?.result && isResumeProfile(rawParsed.response.result))
+        return rawParsed.response.result as ResumeProfile
+    }
+  }
+
+  // Path 8: response.message is a JSON string with the profile
+  if (response.message) {
+    const msgParsed = tryParseJson(response.message)
+    if (isResumeProfile(msgParsed)) return msgParsed as ResumeProfile
+  }
+
+  // Fallback: if result has at least some resume fields, use it with defaults
+  if (r && typeof r === 'object' && Object.keys(r).length > 0) {
+    const candidate: any = r
+    // Check if it may be wrapped one more level
+    const keys = Object.keys(candidate)
+    if (keys.length === 1 && typeof candidate[keys[0]] === 'object') {
+      const inner = candidate[keys[0]]
+      if (isResumeProfile(inner)) return inner as ResumeProfile
+    }
+  }
+
+  console.warn('[ResumeParser] Could not extract profile from agent response:', JSON.stringify(result, null, 2).slice(0, 2000))
+  return null
+}
+
+/**
+ * Ensure a ResumeProfile has all required fields with safe defaults.
+ */
+function sanitizeProfile(profile: ResumeProfile): ResumeProfile {
+  return {
+    contact: {
+      full_name: profile.contact?.full_name ?? '',
+      email: profile.contact?.email ?? '',
+      phone: profile.contact?.phone ?? '',
+      location: profile.contact?.location ?? '',
+      linkedin: profile.contact?.linkedin ?? '',
+    },
+    work_experience: Array.isArray(profile.work_experience)
+      ? profile.work_experience.map((exp) => ({
+          company: exp?.company ?? '',
+          title: exp?.title ?? '',
+          start_date: exp?.start_date ?? '',
+          end_date: exp?.end_date ?? '',
+          description: exp?.description ?? '',
+          standardized: exp?.standardized ?? false,
+        }))
+      : [],
+    education: Array.isArray(profile.education)
+      ? profile.education.map((edu) => ({
+          institution: edu?.institution ?? '',
+          degree: edu?.degree ?? '',
+          field: edu?.field ?? '',
+          start_date: edu?.start_date ?? '',
+          end_date: edu?.end_date ?? '',
+          gpa: edu?.gpa ?? '',
+          standardized: edu?.standardized ?? false,
+        }))
+      : [],
+    skills: {
+      technical: Array.isArray(profile.skills?.technical) ? profile.skills.technical : [],
+      soft: Array.isArray(profile.skills?.soft) ? profile.skills.soft : [],
+      languages: Array.isArray(profile.skills?.languages) ? profile.skills.languages : [],
+    },
+    additional: {
+      certifications: Array.isArray(profile.additional?.certifications) ? profile.additional.certifications : [],
+      publications: Array.isArray(profile.additional?.publications) ? profile.additional.publications : [],
+      awards: Array.isArray(profile.additional?.awards) ? profile.additional.awards : [],
+    },
+  }
+}
 
 const THEME_VARS = {
   '--background': '210 20% 97%',
@@ -230,23 +372,39 @@ export default function Page() {
 
       const result = await callAIAgent(message, AGENT_ID, { assets: assetIds })
 
+      console.log('[ResumeParser] Agent response:', JSON.stringify(result, null, 2).slice(0, 3000))
+
       if (result.success) {
-        const profileData = result?.response?.result as ResumeProfile | undefined
+        const profileData = extractResumeProfile(result)
+
         if (profileData) {
-          setProfiles((prev) => [...prev, profileData])
+          const safeProfile = sanitizeProfile(profileData)
+          console.log('[ResumeParser] Extracted profile:', safeProfile.contact?.full_name)
+          setProfiles((prev) => [...prev, safeProfile])
           setProfileNames((prev) => [
             ...prev,
-            profileData?.contact?.full_name ?? 'Unknown',
+            safeProfile.contact?.full_name || 'Unknown',
           ])
-        }
-
-        setFiles((prev) =>
-          prev.map((f) =>
-            f.status === 'processing' ? { ...f, status: 'parsed' as const } : f
+          setFiles((prev) =>
+            prev.map((f) =>
+              f.status === 'processing' ? { ...f, status: 'parsed' as const } : f
+            )
           )
-        )
+        } else {
+          // Agent returned success but we couldn't extract a profile
+          console.error('[ResumeParser] Agent succeeded but no profile extracted from response')
+          setFiles((prev) =>
+            prev.map((f) =>
+              f.status === 'processing'
+                ? { ...f, status: 'error' as const, error: 'Could not extract resume data from agent response' }
+                : f
+            )
+          )
+          setAgentError('Agent responded but resume data could not be extracted. Please try again.')
+        }
       } else {
         const errMsg = result?.error ?? 'Parsing failed'
+        console.error('[ResumeParser] Agent error:', errMsg)
         setFiles((prev) =>
           prev.map((f) =>
             f.status === 'processing'
