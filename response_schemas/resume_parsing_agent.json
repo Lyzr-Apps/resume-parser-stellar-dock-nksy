@@ -1,0 +1,80 @@
+{
+  "agent_id": "69a27955a96eb35aa78a9c67",
+  "agent_name": "Resume Parsing Agent",
+  "agent_type": "json",
+  "accessor": "json",
+  "has_module_outputs": true,
+  "file_output": true,
+  "schema": {
+    "type": "object",
+    "properties": {
+      "contact": {
+        "type": "object",
+        "properties": {
+          "full_name": { "type": "string" },
+          "email": { "type": "string" },
+          "phone": { "type": "string" },
+          "location": { "type": "string" },
+          "linkedin": { "type": "string" }
+        },
+        "required": ["full_name", "email", "phone", "location", "linkedin"],
+        "additionalProperties": false
+      },
+      "work_experience": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "company": { "type": "string" },
+            "title": { "type": "string" },
+            "start_date": { "type": "string" },
+            "end_date": { "type": "string" },
+            "description": { "type": "string" },
+            "standardized": { "type": "boolean" }
+          },
+          "required": ["company", "title", "start_date", "end_date", "description", "standardized"],
+          "additionalProperties": false
+        }
+      },
+      "education": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "institution": { "type": "string" },
+            "degree": { "type": "string" },
+            "field": { "type": "string" },
+            "start_date": { "type": "string" },
+            "end_date": { "type": "string" },
+            "gpa": { "type": "string" },
+            "standardized": { "type": "boolean" }
+          },
+          "required": ["institution", "degree", "field", "start_date", "end_date", "gpa", "standardized"],
+          "additionalProperties": false
+        }
+      },
+      "skills": {
+        "type": "object",
+        "properties": {
+          "technical": { "type": "array", "items": { "type": "string" } },
+          "soft": { "type": "array", "items": { "type": "string" } },
+          "languages": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["technical", "soft", "languages"],
+        "additionalProperties": false
+      },
+      "additional": {
+        "type": "object",
+        "properties": {
+          "certifications": { "type": "array", "items": { "type": "string" } },
+          "publications": { "type": "array", "items": { "type": "string" } },
+          "awards": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["certifications", "publications", "awards"],
+        "additionalProperties": false
+      }
+    },
+    "required": ["contact", "work_experience", "education", "skills", "additional"],
+    "additionalProperties": false
+  }
+}

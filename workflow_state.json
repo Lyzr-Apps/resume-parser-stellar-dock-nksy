@@ -1,0 +1,15 @@
+{
+  "agents": [
+    {
+      "node_id": "resume_parser_agent",
+      "agent_id": "69a27955a96eb35aa78a9c67",
+      "name": "Resume Parsing Agent",
+      "agent_type": "json",
+      "file_output": true,
+      "image_output_config": null,
+      "voice_config": null
+    }
+  ],
+  "schedules": [],
+  "knowledge_bases": []
+}

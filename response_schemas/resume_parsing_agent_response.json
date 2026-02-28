@@ -1,0 +1,120 @@
+{
+  "agent_name": "Resume Parsing Agent",
+  "agent_id": "69a27955a96eb35aa78a9c67",
+  "description": "Accepts resume content (PDF/DOCX), extracts contact information, work experience, education, skills, certifications, and additional sections. Validates and standardizes extracted data (date formats to ISO, phone number normalization, consistent capitalization). Outputs a structured JSON profile conforming to a predefined ATS-ready schema.",
+  "agent_type": "json",
+  "accessor": "result",
+  "auto_generated": true,
+  "response_schema": {
+    "contact": {
+      "full_name": "string",
+      "email": "string",
+      "phone": "string",
+      "location": "string",
+      "linkedin": "string"
+    },
+    "work_experience": [
+      {
+        "company": "string",
+        "title": "string",
+        "start_date": "string",
+        "end_date": "string",
+        "description": "string",
+        "standardized": "boolean"
+      }
+    ],
+    "education": [
+      {
+        "institution": "string",
+        "degree": "string",
+        "field": "string",
+        "start_date": "string",
+        "end_date": "string",
+        "gpa": "string",
+        "standardized": "boolean"
+      }
+    ],
+    "skills": {
+      "technical": [
+        "string"
+      ],
+      "soft": [
+        "string"
+      ],
+      "languages": [
+        "string"
+      ]
+    },
+    "additional": {
+      "certifications": [
+        "string"
+      ],
+      "publications": [
+        "string"
+      ],
+      "awards": [
+        "string"
+      ]
+    }
+  },
+  "example_response": {
+    "contact": {
+      "full_name": "sample string",
+      "email": "sample string",
+      "phone": "sample string",
+      "location": "sample string",
+      "linkedin": "sample string"
+    },
+    "work_experience": [
+      {
+        "company": "sample string",
+        "title": "sample string",
+        "start_date": "sample string",
+        "end_date": "sample string",
+        "description": "sample string",
+        "standardized": false
+      }
+    ],
+    "education": [
+      {
+        "institution": "sample string",
+        "degree": "sample string",
+        "field": "sample string",
+        "start_date": "sample string",
+        "end_date": "sample string",
+        "gpa": "sample string",
+        "standardized": false
+      }
+    ],
+    "skills": {
+      "technical": [
+        "sample string"
+      ],
+      "soft": [
+        "sample string"
+      ],
+      "languages": [
+        "sample string"
+      ]
+    },
+    "additional": {
+      "certifications": [
+        "sample string"
+      ],
+      "publications": [
+        "sample string"
+      ],
+      "awards": [
+        "sample string"
+      ]
+    }
+  },
+  "has_module_outputs": true,
+  "module_outputs_example": {
+    "artifact_files": [
+      {
+        "file_url": "https://example.com/file.pdf"
+      }
+    ]
+  }
+}
